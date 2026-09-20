@@ -31,6 +31,8 @@ Each document ingested into the RAG knowledge base is split into semantic units 
 | `pro_only` | `bool` | `true`, `false` | Set to `true` if the feature described in this section is restricted to Pro tier vehicles / software packs. |
 | `vehicle_model` | `str` | Free text (e.g., `Ather 450S`) | Make and model of the vehicle to which the technical information applies. |
 | `data_origin` | `Literal` | `real`, `synthetic` | Distinguishes authentic OEM documentation (`real`) from generated or simulated records (`synthetic`). |
+| `dtc_code` | `str \| None` | Diagnostic trouble code string or `null` | Associated standard or custom DTC identifier (e.g., `P0A80`, `ELE-001`). Scalar value for ChromaDB compatibility. |
+| `related_telemetry` | `str \| None` | Comma-separated string or `null` | Relevant telemetry stream metrics (e.g., `pack_voltage,battery_temp_c`). Comma-delimited scalar string because vector databases like ChromaDB reject list-type metadata. |
 
 ---
 

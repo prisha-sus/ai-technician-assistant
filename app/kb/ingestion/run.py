@@ -1,4 +1,4 @@
-"""Orchestrates the end-to-end ingestion pipeline from PDF to processed chunks."""
+"""Orchestrates the end-to-end ingestion pipeline from PDF and DTC data to processed chunks."""
 
 import json
 import sys
@@ -17,23 +17,29 @@ if hasattr(sys.stdout, "reconfigure"):
 from app.kb.ingestion.parse import parse_pdf
 from app.kb.ingestion.clean import clean_pages
 from app.kb.ingestion.chunk import chunk_pages
+from app.kb.ingestion.dtc_loader import load_dtc_chunks
 from app.kb.schema import Chunk
 
 
 def run_ingestion(
     input_pdf: str = "data/raw/2025-450S-QSG.pdf",
+    dtc_file: str = "data/dtc/dtc_mock.json",
     output_jsonl: str = "data/processed/chunks.jsonl",
 ) -> List[Chunk]:
-    """Executes the parse -> clean -> chunk pipeline and persists chunks to JSONL.
+    """Executes the parse -> clean -> chunk pipeline for PDF and loads DTC chunks.
+
+    Persists all combined chunks (with deduplication) to JSONL.
 
     Args:
         input_pdf: Path to the raw source PDF manual.
+        dtc_file: Path to the DTC mock JSON file.
         output_jsonl: Path to the destination JSONL file.
 
     Returns:
-        List of generated Chunk objects.
+        List of all combined Chunk objects.
     """
     pdf_path = Path(input_pdf)
+    dtc_path = Path(dtc_file)
     out_path = Path(output_jsonl)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -46,7 +52,7 @@ def run_ingestion(
     print(f"      Retained {len(cleaned)} content pages (skipped {len(raw_pages) - len(cleaned)} sparse/diagram pages).")
 
     print("[3/4] Performing section-aware semantic chunking...")
-    chunks = chunk_pages(
+    pdf_chunks = chunk_pages(
         cleaned,
         source_path=input_pdf.replace("\\", "/"),
         vehicle_model="Ather 450S",
@@ -55,28 +61,45 @@ def run_ingestion(
         chunk_size=500,
         chunk_overlap=50,
     )
-    print(f"      Generated {len(chunks)} total semantic chunks.")
+    print(f"      Generated {len(pdf_chunks)} manual chunks from PDF.")
 
-    print(f"[4/4] Writing chunks to {out_path}...")
+    print(f"[4/4] Loading DTC fault code reference chunks: {dtc_path}...")
+    dtc_chunks = load_dtc_chunks(dtc_path, vehicle_model="Ather 450S")
+    print(f"      Loaded and validated {len(dtc_chunks)} DTC chunks.")
+
+    # Combine chunks with deduplication
+    combined_chunks: List[Chunk] = []
+    seen_ids = set()
+    for chunk in pdf_chunks + dtc_chunks:
+        if chunk.chunk_id not in seen_ids:
+            seen_ids.add(chunk.chunk_id)
+            combined_chunks.append(chunk)
+
+    print(f"\nWriting {len(combined_chunks)} total chunks to {out_path}...")
     with open(out_path, "w", encoding="utf-8") as f:
-        for chunk in chunks:
+        for chunk in combined_chunks:
             f.write(json.dumps(chunk.model_dump(), ensure_ascii=False) + "\n")
-    print("      Persistence complete.")
+    print("Persistence complete.")
 
     # Statistics reporting
-    total_chunks = len(chunks)
-    total_chars = sum(len(c.text) for c in chunks)
+    total_chunks = len(combined_chunks)
+    total_chars = sum(len(c.text) for c in combined_chunks)
     avg_length = total_chars / total_chunks if total_chunks else 0
 
-    subsystem_counts = Counter(c.metadata.subsystem for c in chunks)
-    content_type_counts = Counter(c.metadata.content_type for c in chunks)
-    pro_only_counts = Counter(c.metadata.pro_only for c in chunks)
+    doc_type_counts = Counter(c.metadata.doc_type for c in combined_chunks)
+    subsystem_counts = Counter(c.metadata.subsystem for c in combined_chunks)
+    content_type_counts = Counter(c.metadata.content_type for c in combined_chunks)
+    pro_only_counts = Counter(c.metadata.pro_only for c in combined_chunks)
 
     print("\n" + "=" * 55)
     print("           INGESTION PIPELINE STATISTICS")
     print("=" * 55)
     print(f"Total Chunks Generated : {total_chunks}")
     print(f"Average Chunk Length   : {avg_length:.1f} characters")
+    print("-" * 55)
+    print("Breakdown by Document Type:")
+    for dtype, count in sorted(doc_type_counts.items(), key=lambda x: -x[1]):
+        print(f"  - {dtype:<15}: {count}")
     print("-" * 55)
     print("Breakdown by Subsystem:")
     for sub, count in sorted(subsystem_counts.items(), key=lambda x: -x[1]):
@@ -87,17 +110,9 @@ def run_ingestion(
         print(f"  - {ctype:<15}: {count}")
     print("-" * 55)
     print(f"Pro-Only Chunks        : {pro_only_counts.get(True, 0)} (Standard: {pro_only_counts.get(False, 0)})")
-    print("=" * 55)
-
-    print("\n" + "=" * 55)
-    print("                  5 SAMPLE CHUNKS")
-    print("=" * 55)
-    for i, sample in enumerate(chunks[:5], 1):
-        print(f"\n--- Sample {i} [{sample.chunk_id}] ---")
-        print(json.dumps(sample.model_dump(), indent=2, ensure_ascii=False))
     print("=" * 55 + "\n")
 
-    return chunks
+    return combined_chunks
 
 
 if __name__ == "__main__":

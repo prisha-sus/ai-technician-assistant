@@ -43,6 +43,8 @@ class ChunkMetadata(BaseModel):
     pro_only: bool = Field(default=False, description="Whether the feature requires Pro subscription/hardware")
     vehicle_model: str = Field(..., description="Target vehicle model name (e.g., Ather 450S)")
     data_origin: DataOrigin = Field(default="real", description="Origin flag indicating real or synthetic data")
+    dtc_code: Optional[str] = Field(default=None, description="Associated Diagnostic Trouble Code (e.g., P0A80, ELE-001) if applicable")
+    related_telemetry: Optional[str] = Field(default=None, description="Comma-separated telemetry signals relevant to this chunk")
 
 
 class Chunk(BaseModel):
