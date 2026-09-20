@@ -420,7 +420,7 @@
     {
       "code": "ELE-006",
       "code_type": "custom",
-      "subsystem": "safety",
+      "subsystem": "battery",
       "severity": "critical",
       "description": "Battery Thermal Runaway Warning Condition. Rapid temperature climb rate detected across pack sensors with high cell divergence.",
       "probable_causes": [
