@@ -22,7 +22,7 @@ class TelemetryLog(Base):
     __tablename__ = "telemetry_logs"
 
     log_id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    vehicle_id = Column(UUID(as_uuid=True), ForeignKey("vehicle.vehicle_id"))
+    vehicle_id = Column(UUID(as_uuid=True), ForeignKey("vehicles.vehicle_id"))
     timestamp = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc))
     active_dtcs = Column(ARRAY(Text), nullable=True)
     battery_health_score = Column(Numeric(5, 2), nullable=True)
@@ -45,7 +45,7 @@ class ChatSession(Base):
 
     # relationships
     vehicle = relationship("Vehicle", back_populates="chat_sessions")
-    messages = relationship("ChatMessage", back_propagates="session", cascade="all, delete-orphan")
+    messages = relationship("ChatMessage", back_populates="session", cascade="all, delete-orphan")
 
 class ChatMessage(Base):
     __tablename__ = "chat_messages"

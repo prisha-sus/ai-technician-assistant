@@ -41,7 +41,7 @@ class ChatSessionCreate(BaseModel):
 
 class ChatMessage(BaseModel):
     # indiidual messages within a session
-    sender: str = Field(..., pattern="^(technician|assitant)$", description="Must be either 'techinician' or 'assistant'")
+    sender: str = Field(..., pattern="^(technician|assistant)$", description="Must be either 'techinician' or 'assistant'")
     content: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
