@@ -26,3 +26,7 @@ local_data/
 .vscode/
 .idea/
 *.swp
+
+# Knowledge Base data
+data/chroma_db/
+data/processed/*.jsonl
